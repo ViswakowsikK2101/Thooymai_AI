@@ -1,102 +1,129 @@
 import os
 import json
-import google.generativeai as genai
 
 class LLMExplanationService:
     def __init__(self):
-        self.api_key = os.environ.get("GEMINI_API_KEY")
-        self.is_configured = False
+        self.groq_api_key = os.environ.get("GROQ_API_KEY")
+        self.gemini_api_key = os.environ.get("GEMINI_API_KEY")
         
-        if self.api_key:
+        self.groq_client = None
+        self.gemini_model = None
+
+        # Initialize Groq if key is present
+        if self.groq_api_key:
             try:
-                genai.configure(api_key=self.api_key)
-                # Ensure we use a stable fast model
-                self.model = genai.GenerativeModel('gemini-2.0-flash')
-                self.is_configured = True
+                from groq import Groq
+                self.groq_client = Groq(api_key=self.groq_api_key)
+                print("Groq LLM service configured successfully.")
+            except Exception as e:
+                print(f"Failed to configure Groq: {e}")
+
+        # Initialize Gemini as secondary option
+        if self.gemini_api_key and not self.groq_client:
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=self.gemini_api_key)
+                self.gemini_model = genai.GenerativeModel('gemini-2.0-flash')
+                print("Gemini LLM service configured successfully.")
             except Exception as e:
                 print(f"Failed to configure Gemini: {e}")
-                
+
         # Comprehensive fallbacks for each waste class
         self.fallbacks = {
             "cardboard": {
                 "explanation": "Cardboard is a heavy-duty paper-based material widely used for packaging and boxes. It is highly recyclable and biodegradable.",
                 "recycling_methods": "Flatten the cardboard boxes to save space. Keep it dry and clean from grease or food residue before placing it in the recycling bin.",
-                "environmental_impact": "Recycling cardboard saves trees, reduces water usage, and lowers emissions compared to producing new cardboard. However, wet or greasy cardboard cannot be properly recycled."
+                "environmental_impact": "Recycling cardboard saves trees, reduces water usage, and lowers emissions compared to producing new cardboard. Wet or greasy cardboard cannot be recycled."
             },
             "glass": {
-                "explanation": "Glass is a hard, brittle substance typically transparent or translucent. It is 100% recyclable and can be recycled endlessly without loss in quality or purity.",
-                "recycling_methods": "Rinse glass containers to remove food residue. Separate by color if required by local facilities. Do not mix with broken window glass or mirrors.",
-                "environmental_impact": "Glass takes thousands of years to decompose in landfills. Recycling glass reduces the need for raw materials like sand and lowers energy consumption in manufacturing."
+                "explanation": "Glass is a 100% recyclable material that can be melted and reformed infinitely without any loss in purity or quality.",
+                "recycling_methods": "Rinse glass containers thoroughly to remove food or liquid residue. Do not mix container glass with mirror glass or window panes.",
+                "environmental_impact": "Glass takes upwards of a million years to decompose in landfills. Recycling glass reduces energy consumption and raw material extraction."
             },
             "metal": {
-                "explanation": "Metal waste typically includes aluminum cans, tin cans, and foil. These materials are highly valuable in the recycling industry.",
-                "recycling_methods": "Rinse metal cans to remove food residue. You do not need to remove labels. Crush cans if possible to save space in the recycling bin.",
-                "environmental_impact": "Recycling metal, especially aluminum, saves up to 95% of the energy needed to produce new metal from raw ore. It significantly reduces mining and greenhouse gas emissions."
+                "explanation": "Metal waste includes aluminum cans, tin food cans, and foils. These materials are infinitely recyclable and hold high salvage value.",
+                "recycling_methods": "Rinse cans cleanly. Labels can usually stay on. Crush cans where possible to maximize bin space.",
+                "environmental_impact": "Recycling aluminum uses 95% less energy than extracting aluminum from virgin bauxite ore, drastically curbing carbon footprints."
             },
             "paper": {
-                "explanation": "Paper includes newspapers, magazines, office paper, and mail. It is one of the most widely recycled materials but can only be recycled a limited number of times before fibers shorten.",
-                "recycling_methods": "Keep paper clean and dry. Do not recycle paper that is heavily soiled with food, grease, or mixed with plastic (like some glossy wrappers).",
-                "environmental_impact": "Recycling paper saves trees, conserves water, and reduces landfill waste. Decomposing paper in landfills produces methane, a potent greenhouse gas."
+                "explanation": "Paper encompasses newspapers, office paper, notebooks, and cardboard. It can be recycled roughly 5 to 7 times before wood fibers degrade.",
+                "recycling_methods": "Keep paper clean, unsoiled, and dry. Avoid recycling thermal paper receipts, waxed paper, or food-greased sheets.",
+                "environmental_impact": "Recycling paper preserves forest ecosystems, saves gallons of water, and averts landfill methane emissions."
             },
             "plastic": {
-                "explanation": "Plastic is a synthetic material made from diverse organic polymers. It is durable and lightweight but poses significant environmental challenges due to its slow degradation rate.",
-                "recycling_methods": "Check the recycling number (1-7) on the plastic. Rinse containers to remove food residue. Do not recycle plastic bags in standard curbside bins; they require specialized drop-off points.",
-                "environmental_impact": "Plastics take hundreds of years to break down, often fragmenting into harmful microplastics that pollute oceans and harm wildlife."
+                "explanation": "Plastic is a synthetic polymer material commonly used for bottles, containers, and packaging. Proper segregation is critical due to varied polymer resin types.",
+                "recycling_methods": "Inspect the resin code (1-7), empty liquids, and rinse cleanly. Soft film plastics / bags should go to designated retail drop-off points.",
+                "environmental_impact": "Plastics take centuries to break down, breaking into dangerous microplastics that bioaccumulate in marine and terrestrial ecosystems."
             },
             "trash": {
-                "explanation": "Trash represents general municipal solid waste that cannot be easily recycled or composted. This includes mixed materials, heavily soiled items, and non-recyclable plastics.",
-                "recycling_methods": "Dispose of in standard garbage bins. For specific items like batteries or electronics, find specialized hazardous waste disposal facilities.",
-                "environmental_impact": "Excessive trash goes to landfills where it takes up space and can leach toxins into the soil and water. Reducing consumption and reusing items is crucial."
+                "explanation": "General non-recyclable solid waste including contaminated materials, composite products, and composite food wrappers.",
+                "recycling_methods": "Place into regular municipal solid waste bins. Take hazardous items like batteries or e-waste to specialized processing centers.",
+                "environmental_impact": "Trash in landfills occupies valuable land and can generate leachate and greenhouse gases. Minimizing waste generation is key."
             }
         }
 
     def generate_explanation(self, waste_class: str, confidence: float, edge_cases: list):
-        if not self.is_configured:
-            return self._get_fallback(waste_class)
-            
         edge_case_str = ""
         if edge_cases:
-            labels = [ec["label"] for ec in edge_cases]
-            edge_case_str = f"The following were also detected in the image: {', '.join(labels)}. "
-            
-        prompt = f'''
-You are an expert environmental scientist and waste management specialist.
+            labels = [ec.get("label", str(ec)) for ec in edge_cases]
+            edge_case_str = f"Secondary items or context detected in the image: {', '.join(labels)}. "
 
-An image was classified as: {waste_class} (confidence: {confidence:.2f}%)
+        prompt = f"""You are an environmental scientist and waste management expert.
+An image was classified as: {waste_class} (model confidence: {confidence:.2f}%).
 {edge_case_str}
 
-Please provide:
-1. A brief description of this type of waste
-2. Detailed recycling methods for this waste type
-3. Environmental impact if not properly disposed
-4. Recommendations for proper disposal
+Please generate an accurate explanation and structured waste management guidance.
+Respond ONLY with a valid JSON object containing exactly these 3 keys:
+- "explanation": (A clear 2-3 sentence overview of this material)
+- "recycling_methods": (Step-by-step proper recycling and disposal methods)
+- "environmental_impact": (Ecological consequences and benefits of proper disposal)
+"""
 
-Format your response as valid JSON with exact keys: "explanation", "recycling_methods", "environmental_impact". 
-Do not include markdown code blocks, just raw JSON.
-'''
+        # 1. Try Groq (Ultra-fast)
+        if self.groq_client:
+            try:
+                completion = self.groq_client.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[
+                        {"role": "system", "content": "You are an expert environmental AI assistant. Output JSON only."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    response_format={"type": "json_object"},
+                    temperature=0.3,
+                    max_tokens=600
+                )
+                raw_text = completion.choices[0].message.content
+                data = json.loads(raw_text)
+                return {
+                    "explanation": data.get("explanation", self.fallbacks.get(waste_class, self.fallbacks["trash"])["explanation"]),
+                    "recycling_methods": data.get("recycling_methods", self.fallbacks.get(waste_class, self.fallbacks["trash"])["recycling_methods"]),
+                    "environmental_impact": data.get("environmental_impact", self.fallbacks.get(waste_class, self.fallbacks["trash"])["environmental_impact"])
+                }
+            except Exception as e:
+                print(f"Error calling Groq API: {e}")
 
-        try:
-            response = self.model.generate_content(prompt)
-            text = response.text.strip()
-            
-            # Clean up potential markdown code blocks
-            if text.startswith("```json"):
-                text = text[7:]
-            if text.startswith("```"):
-                text = text[3:]
-            if text.endswith("```"):
-                text = text[:-3]
-                
-            data = json.loads(text.strip())
-            return {
-                "explanation": data.get("explanation", self.fallbacks.get(waste_class, self.fallbacks["trash"])["explanation"]),
-                "recycling_methods": data.get("recycling_methods", self.fallbacks.get(waste_class, self.fallbacks["trash"])["recycling_methods"]),
-                "environmental_impact": data.get("environmental_impact", self.fallbacks.get(waste_class, self.fallbacks["trash"])["environmental_impact"])
-            }
-        except Exception as e:
-            print(f"Error generating explanation from LLM: {e}")
-            return self._get_fallback(waste_class)
+        # 2. Try Gemini
+        if self.gemini_model:
+            try:
+                response = self.gemini_model.generate_content(prompt)
+                text = response.text.strip()
+                if text.startswith("```json"):
+                    text = text[7:]
+                if text.startswith("```"):
+                    text = text[3:]
+                if text.endswith("```"):
+                    text = text[:-3]
+                data = json.loads(text.strip())
+                return {
+                    "explanation": data.get("explanation", self.fallbacks.get(waste_class, self.fallbacks["trash"])["explanation"]),
+                    "recycling_methods": data.get("recycling_methods", self.fallbacks.get(waste_class, self.fallbacks["trash"])["recycling_methods"]),
+                    "environmental_impact": data.get("environmental_impact", self.fallbacks.get(waste_class, self.fallbacks["trash"])["environmental_impact"])
+                }
+            except Exception as e:
+                print(f"Error calling Gemini API: {e}")
+
+        # 3. Fallback
+        return self._get_fallback(waste_class)
 
     def _get_fallback(self, waste_class: str):
-        # Default to trash if class is unknown
         return self.fallbacks.get(waste_class, self.fallbacks["trash"])
