@@ -96,7 +96,7 @@ async def chat(data: ChatMessage):
         # Ensure LLM service has Groq or Gemini initialized
         if llm.groq_client:
             completion = llm.groq_client.chat.completions.create(
-                model="llama-3.1-70b-versatile",
+                model="llama3-8b-8192",
                 messages=[
                     {"role": "system", "content": f"You are Thooymai AI, a helpful environmental and waste segregation assistant. The user is asking a follow-up question based on this context: {data.context}. Keep responses concise and helpful."},
                     {"role": "user", "content": data.message}

@@ -83,7 +83,7 @@ Respond ONLY with a valid JSON object containing exactly these 3 keys:
         if self.groq_client:
             try:
                 completion = self.groq_client.chat.completions.create(
-                    model="llama-3.1-70b-versatile",
+                    model="llama3-8b-8192",
                     messages=[
                         {"role": "system", "content": "You are an expert environmental AI assistant. Output JSON only."},
                         {"role": "user", "content": prompt}
