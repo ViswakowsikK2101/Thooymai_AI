@@ -2,10 +2,12 @@
 
 import { motion } from 'framer-motion';
 import { Leaf, AlertTriangle, Info, CheckCircle2, Factory, Globe } from 'lucide-react';
+import Chatbot from './Chatbot';
 
 interface ResultProps {
   result: {
     waste_class: string;
+    item_name?: string;
     confidence: number;
     edge_cases: string[];
     explanation: string;
@@ -50,8 +52,13 @@ export default function ClassificationResult({ result }: ResultProps) {
               {icon}
             </div>
             <div>
-              <h2 className="text-sm font-medium text-white/80 uppercase tracking-wider mb-1">Detected Waste Type</h2>
+              <h2 className="text-sm font-medium text-white/80 uppercase tracking-wider mb-1">Detected Category</h2>
               <p className="text-3xl md:text-4xl font-bold text-white capitalize">{result.waste_class}</p>
+              {result.item_name && (
+                <p className="text-sm font-medium text-white/70 mt-1 capitalize flex items-center gap-1">
+                  Specific Item: <span className="text-white font-semibold">{result.item_name}</span>
+                </p>
+              )}
             </div>
           </div>
           
@@ -146,6 +153,15 @@ export default function ClassificationResult({ result }: ResultProps) {
             {result.environmental_impact}
           </p>
         </div>
+      </motion.div>
+
+      {/* Interactive Chatbot */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+      >
+        <Chatbot contextStr={`Waste detected: ${result.item_name || result.waste_class} (Category: ${result.waste_class}). Explanation given: ${result.explanation}`} />
       </motion.div>
     </motion.div>
   );

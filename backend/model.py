@@ -69,14 +69,17 @@ class WasteClassifier:
                     assigned = True
                     
             if not assigned:
-                # If unmapped, optionally put a small amount in trash or distribute
                 waste_confidences["trash"] += (prob * 0.1)
+
+        # Get the top specific item name from the first prediction
+        top_cat_id = top5_catid[0].item()
+        item_name = self.imagenet_categories[top_cat_id].replace("_", " ").title()
 
         # Find the category with max confidence
         best_class = max(waste_confidences.items(), key=lambda x: x[1])
         
-        # If the model is extremely uncertain (e.g. max confidence is very low), default to trash
+        # If the model is extremely uncertain
         if best_class[1] < 0.05:
-            return self.default_class, max(0.5, best_class[1])
+            return self.default_class, max(0.5, best_class[1]), item_name
             
-        return best_class[0], min(best_class[1] + 0.3, 0.99) # Boost confidence slightly for presentation since we aggregate
+        return best_class[0], min(best_class[1] + 0.3, 0.99), item_name
