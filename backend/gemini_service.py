@@ -10,7 +10,7 @@ class GeminiService:
             print("WARNING: GEMINI_API_KEY not found in environment variables.")
         else:
             genai.configure(api_key=self.api_key)
-            self.model = genai.GenerativeModel('gemini-2.0-flash')
+            self.model = genai.GenerativeModel('gemini-3.6-flash')
 
     def classify_image(self, image: Image.Image):
         if not self.api_key:
