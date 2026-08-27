@@ -49,7 +49,8 @@ export default function Dashboard() {
         });
         
         if (!response.ok) {
-          throw new Error('Classification failed');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.detail || 'Classification failed due to a server error');
         }
         classificationData = await response.json();
       } else {

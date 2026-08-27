@@ -14,7 +14,11 @@ class GeminiService:
 
     def classify_image(self, image: Image.Image):
         if not self.api_key:
-            raise Exception("Gemini API key is not configured. Cannot classify image.")
+            raise Exception("GEMINI_API_KEY is missing in Render Environment Variables. Please add it!")
+            
+        # Ensure image is in RGB format (handles transparent PNGs correctly)
+        if image.mode != 'RGB':
+            image = image.convert('RGB')
             
         prompt = """
         You are Thooymai AI, an expert environmental and waste segregation assistant.
@@ -31,7 +35,12 @@ class GeminiService:
         - "environmental_impact": (Ecological consequences and benefits of proper disposal)
         """
         
-        response = self.model.generate_content([prompt, image])
+        response = self.model.generate_content(
+            [prompt, image],
+            generation_config=genai.GenerationConfig(
+                response_mime_type="application/json"
+            )
+        )
         
         text = response.text.strip()
         if text.startswith("```json"):
@@ -41,7 +50,11 @@ class GeminiService:
         if text.endswith("```"):
             text = text[:-3]
             
-        return json.loads(text.strip())
+        try:
+            return json.loads(text.strip())
+        except json.JSONDecodeError as e:
+            print("Failed to parse Gemini JSON:", text)
+            raise Exception(f"Failed to parse Gemini response: {str(e)}")
         
     def chat(self, message: str, context: str):
         if not self.api_key:
