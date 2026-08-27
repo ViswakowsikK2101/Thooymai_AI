@@ -43,11 +43,11 @@ async def startup():
     except Exception as e:
         print(f"Model warm-up note: {e}")
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"status": "healthy", "service": "Thooymai AI API", "ready": True}
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "healthy"}
 
