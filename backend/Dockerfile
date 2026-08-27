@@ -15,6 +15,7 @@ COPY . .
 # Use CPU-only torch
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
-EXPOSE 7860
+EXPOSE 7860 10000
 
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7860"]
+# Use shell form to evaluate the $PORT environment variable, falling back to 7860 for HF Spaces
+CMD uvicorn app:app --host 0.0.0.0 --port ${PORT:-7860}
