@@ -13,7 +13,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const measurementId = process.env.Config;
   const analyticsEnabled = measurementId && /^G-[A-Z0-9]+$/.test(measurementId);
 
   return (
